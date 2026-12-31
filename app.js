@@ -35,7 +35,8 @@ const run = (() => {
 
   const sorted = Float64Array.from(interval).sort(), at = p => sorted[Math.floor(p * (n - 1))] * 1000;
   const late = [...LATE.keys()].map((i, k) => ({ i, number: k + 1, time: time[i], us: interval[i] * 1000, moving: i !== REST }));
-  return { n, interval, time, dx, late, rate: (n + 1) / now * 1000, median: at(.5), half: at(.75) - at(.25), p99: at(.99), p999: at(.999), longest: at(1) };
+  const error = interval.reduce((sum, ms, i) => i === REST ? sum : sum + Math.abs(ms - .125) / .125, 0) / (n - 1);
+  return { n, error, interval, time, dx, late, rate: (n + 1) / now * 1000, median: at(.5), half: at(.75) - at(.25), p99: at(.99), p999: at(.999), longest: at(1) };
 })();
 
 // ---- Plots ----
@@ -259,8 +260,11 @@ const cells = (row, ...values) => { for (const v of values) { const cell = row.i
 
 $('rate').textContent = number(run.rate);
 const moving = run.late.filter(r => r.moving).length;
-$('finding').textContent = 'Late reports: ' + moving;
-for (const [name, value, unit = 'µs', bad] of [['Median', number(run.median, 1)], ['Middle 50 %', number(run.half, 1)], ['99 %', number(run.p99, 1)], ['99.9 %', number(run.p999, 1)],
+$('finding').textContent = moving;
+// As in the app: ten, minus parts for late reports, the longest wait and the average timing error (Scoring.cs).
+const score = 10 - 4 * Math.sqrt(moving / run.n / .02) - 10 * Math.log10(1 + (Math.max(...run.late.filter(r => r.moving).map(r => r.us)) - 250) / 1000) / 3 - 2 * run.error / .5;
+$('score').textContent = number(score, 1);
+for (const [name, value, unit = 'µs', bad] of [['Median', number(run.median, 1)], ['Timing error', number(run.error * 100, 1), '%'], ['Middle 50 %', number(run.half, 1)], ['99 %', number(run.p99, 1)], ['99.9 %', number(run.p999, 1)],
   ['Longest', number(run.longest, 1)], ['Late (> 250 µs)', moving, '', true], ['Buffered', 0, '']]) {
   const row = cells($('stats').insertRow(), name, value, unit);
   row.cells[2].className = 'u';
@@ -396,11 +400,12 @@ function respond(e) {
 
 // ---- Runs ----
 
-for (const row of [['12-29 11:42', 'A', 'Idle', run.rate, run.median, run.p99, moving], ['12-29 10:05', 'A', 'Idle', 8003, 125, 148.1, 0], ['12-29 08:28', 'B', 'Idle', 7995, 125, 148.5, 4],
-  ['12-29 06:51', 'A', 'Idle', 7999, 125, 148.4, 1], ['12-29 03:37', 'B', 'Idle', 8002, 124.9, 148.2, 2], ['12-29 02:00', 'A', 'Gaming', 7996, 125.1, 148.2, 1], ['12-28 22:46', 'B', 'Gaming', 8000, 125, 148.2, 2]]) {
-  const [when, name, load, rate, mid, p99, late] = row;
-  const line = cells($('runs').tBodies[0].insertRow(), '2026-' + when, 'Sample mouse ' + name, load, number(rate) + ' Hz', number(mid, 1) + ' µs', number(p99, 1) + ' µs', late);
-  line.cells[1].className = line.cells[2].className = 'l';
+const hub = 'Chipset › USB 3.20 › Monitor hub', cpu = 'CPU › USB 3.10';
+for (const row of [['12-29 11:42', 'A', hub, 'Idle', score, run.rate, run.median, run.p99, moving], ['12-29 10:05', 'A', hub, 'Idle', 9.7, 8003, 125, 148.1, 0], ['12-29 08:28', 'B', hub, 'Idle', 8.8, 7995, 125, 148.5, 4],
+  ['12-29 06:51', 'A', cpu, 'Idle', 9.1, 7999, 125, 148.4, 1], ['12-29 03:37', 'B', cpu, 'Idle', 9.0, 8002, 124.9, 148.2, 2], ['12-29 02:00', 'A', hub, 'Gaming', 9.1, 7996, 125.1, 148.2, 1], ['12-28 22:46', 'B', hub, 'Gaming', 8.9, 8000, 125, 148.2, 2]]) {
+  const [when, name, way, load, points, rate, mid, p99, late] = row;
+  const line = cells($('runs').tBodies[0].insertRow(), '2026-' + when, 'Sample mouse ' + name, way, load, number(points, 1), number(rate) + ' Hz', number(mid, 1) + ' µs', number(p99, 1) + ' µs', late);
+  for (const k of [1, 2, 3]) line.cells[k].className = 'l';
 }
 
 // ---- USB chain ----
@@ -427,7 +432,16 @@ for (const row of [['12-29 11:42', 'A', 'Idle', run.rate, run.median, run.p99, m
   ].map(([lane, row, icon, name, parent, hz, free]) => ({ lane, row, icon, name, parent, hz, free }));
   const CONTROLLER = 2, HUB = 3, MOUSE = 4, HEADSET = 6, WEBCAM = 7, PORT = 11;
   const way = k => k === undefined ? [] : [k, ...way(nodes[k].parent)];
+  const picture = icon => `<svg class="pic" viewBox="0 0 18 18" aria-hidden="true"><path d="${ICONS[icon]}"/>${icon === 'cpu' ? '<path class="die" d="M7 7H11V11H7Z"/>' : ''}</svg>`;
   host.append(svg);
+  // The way of the mouse, on one line above the pages about it.
+  for (const k of way(MOUSE).reverse()) {
+    const box = $('route').appendChild(document.createElement('button'));
+    box.type = 'button';
+    box.innerHTML = `${picture(nodes[k].icon)}<b>${nodes[k].name}</b>${nodes[k].hz ? `<span>${number(nodes[k].hz)} Hz</span>` : ''}`;
+    box.setAttribute('aria-label', nodes[k].name + ', show it on the System page');
+    box.onclick = () => open($('t-system'), true);
+  }
 
   const path = (k, kind) => {
     const p = svg.appendChild(document.createElementNS(NS, 'path'));
@@ -435,7 +449,6 @@ for (const row of [['12-29 11:42', 'A', 'Idle', run.rate, run.median, run.p99, m
     p.dataset.k = k;
     return p;
   };
-  const picture = icon => `<svg class="pic" viewBox="0 0 18 18" aria-hidden="true"><path d="${ICONS[icon]}"/>${icon === 'cpu' ? '<path class="die" d="M7 7H11V11H7Z"/>' : ''}</svg>`;
   // One square for each port, filled when it is in use. The mouse's own comes first.
   function ports(k) {
     const used = nodes.filter(n => n.parent === k && n.lane !== 'free').length, all = used + nodes[k].free, rows = all > 4 ? 2 : 1, columns = Math.ceil(all / rows);
@@ -516,11 +529,12 @@ for (const row of [['12-29 11:42', 'A', 'Idle', run.rate, run.median, run.p99, m
   // The visitor's own mouse stands in for the one in the drawing. Without one, or without motion, the dots just stay.
   const always = matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches;
   let rest;
-  host.classList.toggle('moving', always);
+  const line = $('route'), run = on => { for (const e of [host, line]) e.classList.toggle('moving', on); };
+  run(always);
   if (!always) addEventListener('pointermove', () => {
-    host.classList.add('moving');
+    run(true);
     clearTimeout(rest);
-    rest = setTimeout(() => host.classList.remove('moving'), 600);
+    rest = setTimeout(() => run(false), 600);
   }, { passive: true });
 
   function seat(box, x, y, width) {
@@ -584,6 +598,7 @@ function open(tab, focus) {
     t.tabIndex = on ? 0 : -1;
     $(t.getAttribute('aria-controls')).hidden = !on;
   }
+  $('route').hidden = !['t-timing', 't-buttons'].includes(tab.id);
   stop();
   if (focus) tab.focus();
 }

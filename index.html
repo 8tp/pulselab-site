@@ -3,12 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PulseLab: mouse report timing for Windows</title>
-<meta name="description" content="PulseLab records when every report from your mouse reaches Windows and shows the ones that came late.">
+<title>PulseLab: free mouse polling rate and report timing test for Windows</title>
+<meta name="description" content="Free, open source mouse tester for Windows. Measure the polling rate that reaches Windows, up to 8000 Hz, see which reports came late, test buttons, wheel and reaction time, and see how your mouse is connected over USB.">
+<link rel="canonical" href="https://8tp.github.io/pulselab-site/">
 <meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://8tp.github.io/pulselab-site/">
 <meta property="og:title" content="PulseLab">
-<meta property="og:description" content="Mouse report timing for Windows">
+<meta property="og:description" content="Free, open source mouse polling rate and report timing test for Windows">
 <meta property="og:image" content="https://8tp.github.io/pulselab-site/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PulseLab","description":"Measures when every mouse report reaches Windows","url":"https://8tp.github.io/pulselab-site/","operatingSystem":"Windows 10, Windows 11","applicationCategory":"UtilitiesApplication","license":"https://opensource.org/license/mit","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/b612-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -26,6 +35,8 @@
 <header class="page top">
   <a class="name" href="./"><svg width="53" height="28" aria-hidden="true"><use href="#mark"/></svg>PulseLab</a>
   <nav>
+    <a href="#get">Download</a>
+    <a href="https://github.com/8tp/pulselab">GitHub</a>
     <button id="theme" type="button">Light</button>
   </nav>
 </header>
@@ -33,13 +44,13 @@
 <main>
 <section class="page intro">
   <h1>When did each mouse report arrive?</h1>
-  <p>PulseLab records ten seconds of your mouse on Windows and shows the reports that came late.</p>
+  <p>PulseLab records ten seconds of your mouse on Windows and shows the reports that came late. It is free and open source.</p>
   <div id="comb" class="plot" role="img" aria-label="Forty mouse reports over five milliseconds. One comes 0.84 milliseconds after the previous one instead of 0.125."></div>
   <p class="note"><span>One line per report. At 8,000 Hz one is due every 0.125 ms.</span><span>Sample data</span></p>
 </section>
 
 <section class="page" aria-labelledby="try">
-  <h2 id="try">Try it <i data-tip="A drawing of the real app with made-up data. On Timing, choose a late report to zoom in. On Buttons, press your own mouse buttons. On Reaction, press Start. On System, point at a device to follow it to the CPU."></i></h2>
+  <h2 id="try">Try it <i data-tip="A drawing of the real app with made-up data. It cannot measure your mouse. On Timing, choose a late report to zoom in. On Buttons, press your own mouse buttons. On Reaction, press Start. On System, point at a device to follow it to the CPU. The line under the tabs is your mouse’s way there."></i></h2>
   <div class="app" id="app">
     <div class="title"><svg width="28" height="15" aria-hidden="true"><use href="#mark"/></svg><b>PulseLab</b><span>Sample data</span></div>
     <div class="tabs" role="tablist" aria-label="Pages of the app">
@@ -49,6 +60,8 @@
       <button role="tab" id="t-runs" aria-controls="p-runs" aria-selected="false" tabindex="-1">Runs</button>
       <button role="tab" id="t-system" aria-controls="p-system" aria-selected="false" tabindex="-1">System</button>
     </div>
+
+    <div id="route"></div>
 
     <div role="tabpanel" id="p-timing" aria-labelledby="t-timing" class="timing">
       <div class="charts">
@@ -66,10 +79,16 @@
         </div>
       </div>
       <aside>
-        <div class="cell">
-          <h3>Report rate <i data-tip="Reports that reached Windows, per second. This can be lower than the rate set on the mouse."></i></h3>
-          <p class="big"><span id="rate"></span> <small>Hz</small></p>
-          <p class="bad"><span id="finding"></span> <i data-tip="These came more than twice as long after the previous report as expected. Repeat the run: a real problem comes back."></i></p>
+        <div class="cell result">
+          <div>
+            <h3>Report rate <i data-tip="Reports that reached Windows, per second. This can be lower than the rate set on the mouse."></i></h3>
+            <p class="big"><span id="rate"></span> <small>Hz</small></p>
+          </div>
+          <div>
+            <h3>Late reports <i data-tip="These came more than twice as long after the previous report as expected. Repeat the run: a real problem comes back."></i></h3>
+            <p class="big bad" id="finding"></p>
+          </div>
+          <p>Score <b id="score"></b> <span class="dim">/ 10</span> <i data-tip="Near 10, the reports that could be timed came on time and evenly spaced. It rates how well the mouse keeps its own rate, so a steady 1,000 Hz mouse can reach 10."></i></p>
         </div>
         <div class="cell">
           <h3>Measurements</h3>
@@ -116,7 +135,7 @@
     </div>
 
     <div role="tabpanel" id="p-runs" aria-labelledby="t-runs" class="cell scroll" hidden>
-      <table id="runs"><thead><tr><th class="l">Recorded</th><th class="l">Mouse</th><th class="l">Load</th><th>Measured</th><th>Median</th><th>99 %</th><th>Late</th></tr></thead><tbody></tbody></table>
+      <table id="runs"><thead><tr><th class="l">Recorded</th><th class="l">Mouse</th><th class="l">USB</th><th class="l">Load</th><th>Score</th><th>Measured</th><th>Median</th><th>99 %</th><th>Late</th></tr></thead><tbody></tbody></table>
     </div>
 
     <div role="tabpanel" id="p-system" aria-labelledby="t-system" class="cell" hidden>
@@ -132,15 +151,23 @@
 </section>
 
 <section class="page" aria-labelledby="where">
-  <h2 id="where">Where it measures <i data-tip="PulseLab notes the time when Windows hands over a report. A late one can start anywhere before that point. Nothing after it is measured, so this is not click-to-screen latency."></i></h2>
+  <h2 id="where">Where it measures <i data-tip="PulseLab notes the time when Windows hands over a report. A late one can start anywhere before that point. Nothing after it is measured. How long a click takes to show on the screen is a different thing."></i></h2>
   <ol class="way">
     <li>Sensor</li><li>Cable or radio</li><li>USB</li><li class="here">Windows<span>timed here</span></li><li class="off">Game</li><li class="off">Screen</li>
   </ol>
 </section>
 
 <section class="page" aria-labelledby="get">
-  <h2 id="get">About</h2>
-  <p>PulseLab is free and open source under the MIT license. It runs on Windows x64, has no account and no telemetry, and runs stay on your PC.</p>
+  <h2 id="get">Get PulseLab</h2>
+  <p>You need 64-bit Windows 10 (1809 or later) or Windows 11. There is no account, no usage data is sent, and your runs stay on your PC. The license is MIT.</p>
+  <p>Version 0.0.1 is a pilot: it has been used on few PCs and with few mice. <a href="https://github.com/8tp/pulselab/issues/new/choose">Tell us</a> how it runs on yours.</p>
+  <ol class="steps">
+    <li><a href="https://github.com/8tp/pulselab/releases">Download</a> the Setup file, or the ZIP, which runs from any folder.</li>
+    <li>The files are not signed yet, so Windows cannot tell who made them and shows <em>Windows protected your PC</em>. If yours came from the link above, press <b>More info</b>, then <b>Run anyway</b>. <i data-tip="Each file on the releases page comes with a checksum. If Smart App Control is on, Windows 11 can block PulseLab altogether. You can also build it from source."></i></li>
+    <li>Move your mouse, press <b>Run</b> and draw quick circles for ten seconds.</li>
+    <li>Do this three times. Late reports that come back every time are worth a look. <a href="https://github.com/8tp/pulselab/blob/main/docs/diagnostics.md#reading-a-timing-run">How to read a run</a></li>
+    <li>Open <b>System › What to try</b> for things to change, and <b>Did it help?</b> to compare runs before and after.</li>
+  </ol>
 </section>
 </main>
 
