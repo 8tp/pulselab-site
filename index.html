@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseLab: mouse report timing for Windows</title>
+<meta name="description" content="PulseLab records when every report from your mouse reaches Windows and shows the ones that came late.">
+<meta name="color-scheme" content="dark light">
+<meta property="og:title" content="PulseLab">
+<meta property="og:description" content="Mouse report timing for Windows">
+<meta property="og:image" content="https://8tp.github.io/pulselab-site/social.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/b612-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" hidden>
+  <symbol id="mark" viewBox="1 15 72 38">
+    <path fill="currentColor" d="M2 52C2 45 9 38 20 33C28 21 41 17 49 22C57 27 60 39 60 52Z"/>
+    <circle cx="26" cy="25" r="8" fill="currentColor" stroke="var(--window)" stroke-width="3"/>
+    <circle cx="14" cy="44" r="2.4" fill="var(--window)"/>
+    <path fill="none" stroke="currentColor" stroke-width="4" d="M54 50H70V32"/>
+  </symbol>
+</svg>
+
+<header class="page top">
+  <a class="name" href="./"><svg width="53" height="28" aria-hidden="true"><use href="#mark"/></svg>PulseLab</a>
+  <nav>
+    <button id="theme" type="button">Light</button>
+  </nav>
+</header>
+
+<main>
+<section class="page intro">
+  <h1>When did each mouse report arrive?</h1>
+  <p>PulseLab records ten seconds of your mouse on Windows and shows the reports that came late.</p>
+  <div id="comb" class="plot" role="img" aria-label="Forty mouse reports over five milliseconds. One comes 0.84 milliseconds after the previous one instead of 0.125."></div>
+  <p class="note"><span>One line per report. At 8,000 Hz one is due every 0.125 ms.</span><span>Sample data</span></p>
+</section>
+
+<section class="page" aria-labelledby="try">
+  <h2 id="try">Try it <i data-tip="A drawing of the real app with made-up data. On Timing, choose a late report to zoom in. On Buttons, press your own mouse buttons. On Reaction, press Start. On System, point at a device to follow it to the CPU."></i></h2>
+  <div class="app" id="app">
+    <div class="title"><svg width="28" height="15" aria-hidden="true"><use href="#mark"/></svg><b>PulseLab</b><span>Sample data</span></div>
+    <div class="tabs" role="tablist" aria-label="Pages of the app">
+      <button role="tab" id="t-timing" aria-controls="p-timing" aria-selected="true">Timing</button>
+      <button role="tab" id="t-buttons" aria-controls="p-buttons" aria-selected="false" tabindex="-1">Buttons</button>
+      <button role="tab" id="t-reaction" aria-controls="p-reaction" aria-selected="false" tabindex="-1">Reaction</button>
+      <button role="tab" id="t-runs" aria-controls="p-runs" aria-selected="false" tabindex="-1">Runs</button>
+      <button role="tab" id="t-system" aria-controls="p-system" aria-selected="false" tabindex="-1">System</button>
+    </div>
+
+    <div role="tabpanel" id="p-timing" aria-labelledby="t-timing" class="timing">
+      <div class="charts">
+        <div class="cell wide">
+          <h3>Time between reports <i data-tip="Time from each report to the next. Red crosses are late reports."></i><button id="all" class="link" type="button" hidden>Show all</button></h3>
+          <div id="interval" class="plot" role="img" aria-label="Interval of every report over ten seconds, close to 125 microseconds with five late reports"></div>
+        </div>
+        <div class="cell">
+          <h3>Distribution <i data-tip="How often each interval occurred. A steady mouse has one narrow peak."></i></h3>
+          <div id="distribution" class="plot" role="img" aria-label="Distribution of the intervals with one peak at 125 microseconds"></div>
+        </div>
+        <div class="cell">
+          <h3>X counts per report <i data-tip="Sideways movement in each report, for the same stretch of time as the plot above."></i></h3>
+          <div id="counts" class="plot" role="img" aria-label="Sideways counts per report while the mouse moves in circles"></div>
+        </div>
+      </div>
+      <aside>
+        <div class="cell">
+          <h3>Report rate <i data-tip="Reports that reached Windows, per second. This can be lower than the rate set on the mouse."></i></h3>
+          <p class="big"><span id="rate"></span> <small>Hz</small></p>
+          <p class="bad"><span id="finding"></span> <i data-tip="These came more than twice as long after the previous report as expected. Repeat the run: a real problem comes back."></i></p>
+        </div>
+        <div class="cell">
+          <h3>Measurements</h3>
+          <table id="stats"></table>
+        </div>
+        <div class="cell">
+          <h3>Late reports <i data-tip="Select one to zoom in on it. “Moving: no” means the mouse was probably at rest, so it is not counted."></i></h3>
+          <table id="late"><thead><tr><th>#</th><th>time (s)</th><th>interval (µs)</th><th>Moving</th></tr></thead><tbody></tbody></table>
+        </div>
+      </aside>
+    </div>
+
+    <div role="tabpanel" id="p-buttons" aria-labelledby="t-buttons" class="buttons" hidden>
+      <div class="cell live">
+        <h3>Live <i data-tip="Press your mouse buttons on the drawing. The gap runs from a release to the next press. Under 15 ms it turns red, because a worn switch can bounce."></i><button id="reset" class="link" type="button">Reset</button></h3>
+        <svg id="mouse" viewBox="40 4 220 340" role="img" aria-label="Drawing of a mouse. Press your mouse buttons on it.">
+          <path class="body" d="M150,10C80,10 60,52 60,132C60,162 54,202 54,236C54,304 90,338 150,338C210,338 246,304 246,236C246,202 240,162 240,132C240,52 220,10 150,10Z"/>
+          <path data-b="0" d="M147,16C84,16 66,55 66,132V140H132V58Q132,44 147,40Z"/><text x="99" y="118">M1</text>
+          <path data-b="2" d="M153,16C216,16 234,55 234,132V140H168V58Q168,44 153,40Z"/><text x="201" y="118">M2</text>
+          <path data-b="1" d="M138,58A12,12 0 0 1 162,58V94A12,12 0 0 1 138,94Z"/>
+          <path data-b="4" d="M59,150H48L46,190H57Z"/>
+          <path data-b="3" d="M56,197H45L44,237H54Z"/>
+          <g><text x="150" y="126">M3</text><text x="78" y="175">M5</text><text x="76" y="221">M4</text></g>
+        </svg>
+        <table id="presses"><thead><tr><th></th><th>presses</th><th>last hold</th><th>min. gap</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="cell">
+        <h3>Wheel <i data-tip="Bars show the steps in each report. Red bars change or oppose the scroll direction. The line is the running total."></i></h3>
+        <div id="wheel" class="plot" role="img" aria-label="Forty wheel reports, two of them against the scroll direction"></div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="p-reaction" aria-labelledby="t-reaction" class="reaction" hidden>
+      <div class="cell">
+        <h3>Reaction time <i data-tip="From the colour change to your click. This page is slower than the app, because a browser adds its own delay. The app does it full screen."></i><button id="start" class="key" type="button">Start</button></h3>
+        <div id="trials" class="plot" role="img" aria-label="Reaction time of each trial"></div>
+        <button id="stage" type="button" hidden></button>
+      </div>
+      <aside class="cell">
+        <h3>Median</h3>
+        <p class="big"><span id="median"></span> <small>ms</small></p>
+        <table id="reactions"></table>
+      </aside>
+    </div>
+
+    <div role="tabpanel" id="p-runs" aria-labelledby="t-runs" class="cell scroll" hidden>
+      <table id="runs"><thead><tr><th class="l">Recorded</th><th class="l">Mouse</th><th class="l">Load</th><th>Measured</th><th>Median</th><th>99 %</th><th>Late</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div role="tabpanel" id="p-system" aria-labelledby="t-system" class="cell" hidden>
+      <h3>Sample mouse A <i data-tip="How each USB device reaches the CPU. Move your mouse to see its reports run there. Point at a device to follow it, or at a suggestion to see it. In the app, plug something in and watch where it appears."></i></h3>
+      <ul class="hints">
+        <li data-try="hub">Goes through a hub: Monitor hub <i data-tip="The hub passes on every report. Try a port on the PC itself."></i></li>
+        <li data-try="port">A port straight to the CPU is free <i data-tip="The difference is often too small to notice, so record a run on each port and compare them."></i></li>
+        <li data-try="shared">Shares a controller with Sample headset, Webcam <i data-tip="Audio and video keep a controller busy while they play. Move one side to another controller and record a run before and after."></i></li>
+      </ul>
+      <div class="scroll"><div id="chain"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" aria-labelledby="where">
+  <h2 id="where">Where it measures <i data-tip="PulseLab notes the time when Windows hands over a report. A late one can start anywhere before that point. Nothing after it is measured, so this is not click-to-screen latency."></i></h2>
+  <ol class="way">
+    <li>Sensor</li><li>Cable or radio</li><li>USB</li><li class="here">Windows<span>timed here</span></li><li class="off">Game</li><li class="off">Screen</li>
+  </ol>
+</section>
+
+<section class="page" aria-labelledby="get">
+  <h2 id="get">About</h2>
+  <p>PulseLab is free and open source under the MIT license. It runs on Windows x64, has no account and no telemetry, and runs stay on your PC.</p>
+</section>
+</main>
+
+<footer class="page">
+  <span>All data on this page is made up.</span>
+  <span>Set in <a href="fonts/OFL.txt">B612</a>, a typeface made for aircraft displays.</span>
+</footer>
+
+<div id="tip" role="tooltip" hidden></div>
+<noscript><p class="page">The mockup needs JavaScript.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
